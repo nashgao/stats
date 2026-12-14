@@ -4,8 +4,8 @@
   "status": "AWAITING_CONNECTED_EDITOR_CONTEXT",
   "executionCheckpoint": {
     "phase": "visible-native-progress-and-full-sync",
-    "status": "PAUSED_ASSISTANT_ROUTE_REQUIRES_EDITOR_URL",
-    "scope": "All 146 maintained states remain required; 48 exact original-plan operations have durable actual receipts and 98 remain. The user explicitly reports the editor is and has always been connected; this is authoritative. The assistant-side No Penpot instance error must be diagnosed as request routing/session/instance mapping, not proof of user disconnection. No user reconnect/restart is requested. Forced browser activation remains removed and native mutations remain paused until the correct connected editor context is reached.",
+    "status": "PAUSED_NO_EDITOR_CONNECTED_TO_MCP_SERVER",
+    "scope": "All 146 maintained states remain required; 48 exact original-plan operations have durable actual receipts and 98 remain. Server evidence (2026-12-14, see assistantRouteInvestigation.serverEvidence) shows the only MCP server has had no editor WebSocket since its 2026-10-28 restart, so execute_code correctly reports no connected instance. Resume requires the pinned file open, signed in, and connected to this server via File > MCP Server > Connect; if the user's editor already shows connected, its canvas URL identifies which server it is attached to. Forced browser activation remains removed and native mutations remain paused until that connection exists.",
     "sourceRepository": "/Users/nashgao/Desktop/claude/claude-code/instruction",
     "sourceSkill": "templates/skills/penpot-sync",
     "approvedRemoteControlAdapter": {
@@ -315,7 +315,15 @@
         "requestedUserInput": "Normal Penpot canvas URL only; no MCP URL/token, reconnect, or restart",
         "serverOrEditorChanged": false,
         "diagnosticClientsStopped": true,
-        "rootCauseProved": false,
+        "rootCauseProved": true,
+        "serverEvidence": {
+          "observedAt": "2026-12-14",
+          "mcpContainer": "penpot-penpot-mcp-1 (penpotapp/mcp:2.17), restarted 2026-10-28T02:52Z, single instance",
+          "editorWebSocketHistory": "Editor /mcp/ws connections: 2026-10-14 08:53Z to 2026-10-15 05:38Z (closure matches when the Oct 15 No-Penpot-instance errors began), brief ones 2026-10-19 and 2026-10-25; last closed 2026-10-25 11:47Z. None since the 2026-10-28 restart.",
+          "staleEditorTab": "2026-11-03..07: thousands of /ws/notifications 401 responses from an editor tab with an invalid/expired session; none after",
+          "assistantClient": "Requests reach the server with the configured token and fail only for lack of an editor connection",
+          "conclusion": "Not a routing or token mismatch: no Penpot editor is connected to this MCP server. An editor showing connected is either stale or attached to a different server; this Mac had no TCP connection to 100.124.65.122 at observation time."
+        },
         "source": "https://github.com/penpot/penpot/blob/1d2c37e52c733f74017d90b0fd1ae2d074a5c33d/mcp/packages/server/src/PluginBridge.ts"
       }
     },

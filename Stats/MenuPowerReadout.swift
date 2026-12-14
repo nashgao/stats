@@ -73,9 +73,14 @@ struct LiveMenuPowerProbe: MenuPowerProbing {
 /// - on AC, not charging: PDTR, which is the total system draw;
 /// - on AC, charging: si10 SoC power — the adapter sits at its delivery
 ///   limit then and the charge current absorbs every load change, so
-///   PDTR pins at a constant (the "stuck at 84 W" reports).
-/// PPBR reads ~0.6-4 (garbage) on AC, which is why it is never used
-/// there; nil only when no SMC power keys respond. Returned as a
+///   PDTR pins at a constant (the "stuck at 84 W" reports);
+/// - on AC, PDTR below si10: the adapter is not carrying the load (the
+///   whole system never draws less than its SoC), so the battery covers
+///   the rest: PDTR + |PPBR|. macOS does this while plugged in when
+///   Optimized Battery Charging drains to its limit, and IOPS still
+///   reports "AC Power, not charging" (the "0.1 W" report, 2026-12-14).
+/// Otherwise PPBR reads ~0.6-4 (garbage) on AC, which is why it is not
+/// used there; nil only when no SMC power keys respond. Returned as a
 /// magnitude: the menu bar shows no sign.
 struct MenuPowerReadout {
     let probe: MenuPowerProbing
@@ -87,8 +92,12 @@ struct MenuPowerReadout {
             return batteryPower.map(abs)
         }
         if let adapterPower, adapterPower > 0 {
-            if self.probe.chargingOnAC(), let soc = self.probe.smc("si10"), soc > 0 {
+            let soc = self.probe.smc("si10")
+            if self.probe.chargingOnAC(), let soc, soc > 0 {
                 return soc
+            }
+            if let soc, adapterPower < soc, let batteryPower {
+                return adapterPower + abs(batteryPower)
             }
             return adapterPower
         }
