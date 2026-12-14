@@ -168,6 +168,15 @@ final class PanelInfoTests: XCTestCase {
         // AC, not charging: PDTR is the total system draw
         probe = FakePowerProbe(values: ["PPBR": 1.5, "PDTR": 30.2])
         XCTAssertEqual(MenuPowerReadout(probe: probe).watts(), 30.2)
+        // AC, not charging, si10 present: PDTR at or above si10 is the
+        // adapter carrying the whole load, still PDTR
+        probe = FakePowerProbe(values: ["PPBR": 1.5, "PDTR": 30.2, "si10": 17])
+        XCTAssertEqual(MenuPowerReadout(probe: probe).watts(), 30.2)
+        // AC, not charging, PDTR below si10: macOS is running from the
+        // battery while plugged in (live values from the 0.1 W report),
+        // so the draw is PDTR + |PPBR|, not the ~0.15 W adapter trickle
+        probe = FakePowerProbe(values: ["PPBR": 25, "PDTR": 0.15, "si10": 17])
+        XCTAssertEqual(MenuPowerReadout(probe: probe).watts() ?? 0, 25.15, accuracy: 0.001)
         // AC, not charging, PDTR absent: PPBR fallback (magnitude)
         probe = FakePowerProbe(values: ["PPBR": 1.5])
         XCTAssertEqual(MenuPowerReadout(probe: probe).watts(), 1.5)

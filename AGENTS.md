@@ -131,10 +131,18 @@ Rules:
 - This machine's verified power sources (2026-09-25): menu watts =
   PPBR (drain) on battery · PDTR (total system draw, 1 s step
   response) on AC not charging · si10 (SoC power, live even while
-  charging) on AC charging. PPBR reads ~0.6–4 on AC — garbage,
-  battery-only. PDTR pins at the adapter delivery limit while
-  charging (charge current absorbs every load change — unfixable from
-  PDTR arithmetic).
+  charging) on AC charging. PPBR reads ~0.6–4 on AC while the adapter
+  carries the load — garbage there. PDTR pins at the adapter delivery
+  limit while charging (charge current absorbs every load change —
+  unfixable from PDTR arithmetic).
+- Plugged in but running on battery (2026-12-14, the "0.1 W" report):
+  Optimized Battery Charging drains to its 80% limit with the adapter
+  connected. IOPS still says "AC Power, not charging", PDTR drops to
+  ~0.15 W and PPBR carries the real draw. On AC, PDTR < si10 means the
+  adapter isn't carrying the load (the system never draws less than its
+  SoC), so menu watts = PDTR + |PPBR|. Confirm the state with
+  PowerUIAgent's `DischargingToOptimzedLimit` in the unified log. The
+  panel's Battery row power text still shows PDTR in this state.
 - Legacy per-module popups are quarantined (IMP-3): with unified
   routing on, every widget click — Option included — opens the unified
   panel; the classic popups remain in-tree but unmaintained and outside
