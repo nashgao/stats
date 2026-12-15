@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "engine_version": "1.10.0-beta.1",
+  "created_with": "1.10.0-beta.1",
+  "source": {
+    "kind": "bulletin",
+    "ref": "kimi-code 2026-09-28 menu-bar readout selection bulletin (presets: off/watts/battery/watts_battery/battery_time; max 2 metric segments; user approved 'sure, lets do that'; executed via legacy queue after skills wipe removed the task-flow engine)",
+    "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+  },
+  "session": {
+    "provider": "kimi-code",
+    "id": "session_59d25345-63ef-4188-b586-f5831264c9dd"
+  },
+  "policy": "serial",
+  "enabled": false,
+  "revision": 7,
+  "current_task": null,
+  "last_task": "MEN-3",
+  "handoff_policy": "quiescent",
+  "handoffs": [],
+  "tasks": [
+    {
+      "id": "MEN-1",
+      "title": "Menu readout presets: model + composer",
+      "acceptance": [
+        "Store-backed readout selection with presets off/watts/battery/watts_battery/battery_time, migrating unified_widget_power=true to watts, default off preserving glyph-only behavior",
+        "Pure composer maps preset and power state and inputs to segments: battery+time collapses to percent on AC, missing watts hides the watts segment, joiner is ' - ' or middle dot, two-segment cap structural",
+        "Unit tests cover the preset-by-power-state matrix and the full suite passes"
+      ],
+      "dependencies": [],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Store-backed readout selection with presets off/watts/battery/watts_battery/battery_time, migrating unified_widget_power=true to watts, default off preserving glyph-only behavior",
+          "reference": "commit:9678ed97 Stats/MenuPowerReadout.swift MenuReadoutPreset + MenuReadoutSelection",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        },
+        {
+          "criterion": "Pure composer maps preset and power state and inputs to segments: battery+time collapses to percent on AC, missing watts hides the watts segment, joiner is ' - ' or middle dot, two-segment cap structural",
+          "reference": "commit:9678ed97 MenuReadoutComposer; Tests/PanelInfo.swift testMenuReadoutComposerMatrix",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        },
+        {
+          "criterion": "Unit tests cover the preset-by-power-state matrix and the full suite passes",
+          "reference": "9678ed97: 67 tests executed, 0 failures, TEST SUCCEEDED",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        }
+      ]
+    },
+    {
+      "id": "MEN-2",
+      "title": "Settings picker for menu readout",
+      "acceptance": [
+        "Popup picker in the unified settings section replaces the watts-only toggle with the five presets and persists via Store",
+        "Changing the picker updates the menu item on the next tick without relaunch and survives relaunch"
+      ],
+      "dependencies": [
+        "MEN-1"
+      ],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Popup picker in the unified settings section replaces the watts-only toggle with the five presets and persists via Store",
+          "reference": "commit:213b188f Stats/Views/AppSettings.swift:138-148 selectView + toggleMenuReadout :469-473",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        },
+        {
+          "criterion": "Changing the picker updates the menu item on the next tick without relaunch and survives relaunch",
+          "reference": "213b188f: updateMenuReadout re-reads preset each 1s tick; fresh install 2026-09-28 23:08 running pid 63228 with selection intact",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        }
+      ]
+    },
+    {
+      "id": "MEN-3",
+      "title": "Smoke and QA coverage for readout selection",
+      "acceptance": [
+        "STATS_QA_MENU_WATTS still forces the watts segment and logs the composed title every tick; smoke asserts the format",
+        "Scripts/release.sh ALL PASS with the new build installed"
+      ],
+      "dependencies": [
+        "MEN-2"
+      ],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "STATS_QA_MENU_WATTS still forces the watts segment and logs the composed title every tick; smoke asserts the format",
+          "reference": "release.sh 2026-09-28: PASS menu watts samples (natural + forced charging branches), format ok, 1s cadence",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        },
+        {
+          "criterion": "Scripts/release.sh ALL PASS with the new build installed",
+          "reference": "release.sh 2026-09-28 23:08: smoke-test ALL PASS, helper contract PASS, build 835 installed",
+          "revision": "d45773758bc2de13b1c3cd507f19941d2f43a74dcf5c6cea9090398e9c16c1c5"
+        }
+      ]
+    }
+  ]
+}

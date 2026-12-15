@@ -1,0 +1,189 @@
+{
+  "schema_version": 2,
+  "engine_version": "1.10.0-beta.1",
+  "created_with": "1.10.0-beta.1",
+  "source": {
+    "kind": "bulletin",
+    "ref": "kimi-code session 59d25345 improvement queue (2026-09-24/25), post-hoc audit export",
+    "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+  },
+  "session": {
+    "provider": "kimi-code",
+    "id": "session_59d25345-63ef-4188-b586-f5831264c9dd"
+  },
+  "policy": "serial",
+  "enabled": false,
+  "revision": 13,
+  "current_task": null,
+  "last_task": "IMP-2",
+  "handoff_policy": "quiescent",
+  "handoffs": [],
+  "tasks": [
+    {
+      "id": "IMP-1",
+      "title": "Testable live-source layer",
+      "acceptance": [
+        "Selection logic lives in a unit-tested type",
+        "State-by-key-availability matrix 100% covered (9 cases)",
+        "Smoke and full unit suite green on shipped build"
+      ],
+      "dependencies": [],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Selection logic lives in a unit-tested type",
+          "reference": "commit:f8300b6b Stats/MenuPowerReadout.swift + Tests/PanelInfo.swift testMenuPowerReadoutMatrix",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "State-by-key-availability matrix 100% covered (9 cases)",
+          "reference": "testMenuPowerReadoutMatrix: 9 cases executed, 0 failures",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Smoke and full unit suite green on shipped build",
+          "reference": "Scripts/release.sh ALL PASS on f8300b6b",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    },
+    {
+      "id": "IMP-2",
+      "title": "Split the god-files (panel code extraction)",
+      "acceptance": [
+        "Menu-power readout extracted to its own type, behavior unchanged",
+        "Design-system layer extracted (tokens, primitives, atoms)",
+        "Hero card and grammar row widgets extracted",
+        "Builders and sample routing split; UnifiedPanelContent.swift 1643->482 lines; 65 tests pass; smoke green"
+      ],
+      "dependencies": [
+        "IMP-1"
+      ],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Menu-power readout extracted to its own type, behavior unchanged",
+          "reference": "commit:3af6e53d Stats/MenuPowerReadout.swift; UnifiedPopup.swift 1563->1501 lines",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Design-system layer extracted (tokens, primitives, atoms)",
+          "reference": "commit:6dafcfa6 Stats/UnifiedDesignSystem.swift 342 lines",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Hero card and grammar row widgets extracted",
+          "reference": "commit:1df00a31 UnifiedPanelWidgets.swift 449->803 lines",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Builders and sample routing split; UnifiedPanelContent.swift 1643->482 lines; 65 tests pass; smoke green",
+          "reference": "commit:814102b4 UnifiedPanelBuilders.swift + UnifiedPanelSamples.swift; release.sh ALL PASS",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    },
+    {
+      "id": "IMP-3",
+      "title": "Legacy popup fate decision",
+      "acceptance": [
+        "Explicit user decision recorded (quarantine chosen; deletion offered for later)",
+        "Code removed or marked unsupported; build green"
+      ],
+      "dependencies": [],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Explicit user decision recorded (quarantine chosen; deletion offered for later)",
+          "reference": "commit:771719e3 widgetClickRoutesToUnified returns isEnabled unconditionally",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Code removed or marked unsupported; build green",
+          "reference": "quarantine comment + tests green at 771719e3; pushed",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    },
+    {
+      "id": "IMP-4",
+      "title": "Generalize liveness assertion helper in smoke",
+      "acceptance": [
+        "Reusable liveness helper exists",
+        "At least 2 additional metrics asserted (fan RPM, hottest sensor, network counters, watts)",
+        "Suite green"
+      ],
+      "dependencies": [],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Reusable liveness helper exists",
+          "reference": "commit:957b3dc0 step_load/series_spread/assert_spread in Scripts/smoke-test.sh",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "At least 2 additional metrics asserted (fan RPM, hottest sensor, network counters, watts)",
+          "reference": "smoke phase 4 sensor liveness + phase 5 watts liveness, both branches",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Suite green",
+          "reference": "smoke-test.sh ALL PASS after 957b3dc0",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    },
+    {
+      "id": "IMP-5",
+      "title": "In-app diagnostics (copy diagnostics)",
+      "acceptance": [
+        "Control dumps state + recent raw samples",
+        "Verified manually"
+      ],
+      "dependencies": [],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "Control dumps state + recent raw samples",
+          "reference": "commit:ce21394a PowerDiagnostics.snapshot() + Settings Copy diagnostics button",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Verified manually",
+          "reference": "STATS_QA_DIAGNOSTICS=1 QA knob; smoke asserts snapshot on both watts passes",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    },
+    {
+      "id": "IMP-6",
+      "title": "CI: unit tests in build.yaml",
+      "acceptance": [
+        "build.yaml runs unit tests on PR",
+        "Verified via a CI run"
+      ],
+      "dependencies": [
+        "IMP-1"
+      ],
+      "status": "complete",
+      "gate_open": true,
+      "evidence": [
+        {
+          "criterion": "build.yaml runs unit tests on PR",
+          "reference": "commit:13b5341f Unit tests step, CODE_SIGNING_ALLOWED=NO",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        },
+        {
+          "criterion": "Verified via a CI run",
+          "reference": "gh run 36101866727 (nashgao/stats) green",
+          "revision": "3a535368a82787b5d232040275db6e23e8c47585240b72dd264c9ca0b518fee5"
+        }
+      ]
+    }
+  ]
+}
