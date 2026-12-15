@@ -225,7 +225,9 @@ public class ProcessReader: Reader<[TopProcess]> {
         return Int(responsiblePid)
     }
     
-    static public func parseProcess(_ raw: String) -> TopProcess {
+    /// `appName` maps a pid to its running app's name; when it returns nil the
+    /// row keeps the command name parsed from `top`.
+    static public func parseProcess(_ raw: String, appName: (pid_t) -> String? = { NSRunningApplication(processIdentifier: $0)?.localizedName }) -> TopProcess {
         var str = raw.trimmingCharacters(in: .whitespaces)
         let pidString = str.find(pattern: "^\\d+")
         
@@ -264,7 +266,7 @@ public class ProcessReader: Reader<[TopProcess]> {
         }
         
         var name: String = command
-        if let app = NSRunningApplication(processIdentifier: pid_t(pid)), let n = app.localizedName {
+        if let n = appName(pid_t(pid)) {
             name = n
         }
         
