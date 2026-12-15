@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats — Menu Item Readout Design</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --sub: #6e6e73; --hair: #d9d9de;
+    --accent: #0a84ff; --warn: #c62828; --ok: #248a3d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, sans-serif;
+    color: var(--ink); background: #f5f5f7; padding: 48px 24px 96px;
+  }
+  main { max-width: 880px; margin: 0 auto; }
+  h1 { font-size: 28px; letter-spacing: -0.02em; }
+  h2 { font-size: 20px; margin: 48px 0 8px; letter-spacing: -0.01em; }
+  p.lede { color: var(--sub); font-size: 15px; margin-top: 8px; max-width: 640px; line-height: 1.5; }
+  .rule-note { color: var(--sub); font-size: 13px; margin: 4px 0 20px; }
+
+  /* ---- menu bar mockups ---- */
+  .bar {
+    display: flex; align-items: center; height: 34px; border-radius: 8px;
+    padding: 0 14px; margin: 10px 0 4px; font-size: 13px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  .bar.dark  { background: rgba(38,38,42,.92); color: #f5f5f7; }
+  .bar.light { background: rgba(246,246,248,.92); color: #1d1d1f; }
+  .bar .spacer { flex: 1; }
+  .bar .item { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .bar .item.stack { flex-direction: column; align-items: center; gap: 0; line-height: 1.18; font-size: 9.5px; }
+  .bar .item.stack i { font-style: normal; display: block; }
+  .bar .dot { opacity: .55; margin: 0 1px; }
+  .bar .menu-ico { opacity: .9; }
+
+  .variant { margin-bottom: 26px; }
+  .variant .caption { display: flex; align-items: baseline; gap: 10px; font-size: 13px; margin-top: 6px; flex-wrap: wrap; }
+  .variant .caption b { font-weight: 600; }
+  .variant .caption span { color: var(--sub); }
+  .tag {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+    background: #e8e8ed; color: var(--sub);
+  }
+  .tag.shipped { background: #e3f2e8; color: var(--ok); }
+  .tag.new { background: #e0efff; color: var(--accent); }
+  .tag.rejected { background: #fde7e7; color: var(--warn); }
+  .tag.decided { background: #efe3f7; color: #7b3fb3; }
+
+  /* ---- element chips ---- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px; }
+  .chip {
+    display: flex; align-items: center; gap: 7px; padding: 7px 14px;
+    border: 1px solid var(--hair); border-radius: 99px; font-size: 13px; background: #fff;
+  }
+  .chip .box { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); display: grid; place-items: center; }
+  .chip .box::after { content: "✓"; color: #fff; font-size: 10px; }
+  .chip.off .box { background: #fff; border: 1px solid var(--hair); }
+  .chip.off .box::after { content: ""; }
+  .chip.cut { opacity: .5; text-decoration: line-through; }
+  .chip.cut .box { background: #fff; border: 1px solid var(--hair); }
+  .chip.cut .box::after { content: "✕"; color: var(--warn); font-size: 9px; }
+  .cap { font-size: 13px; color: var(--sub); }
+  .cap b { color: var(--ink); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 12px; background: #fff; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; font-size: 12px; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: #fff;
+    padding: 12px 16px; font-size: 13px; line-height: 1.55; margin-top: 20px; color: #333;
+  }
+  .callout.decided { border-left-color: #7b3fb3; }
+  .footer { margin-top: 64px; font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Menu item readout — one item, your choice of numbers</h1>
+<p class="lede">
+  One status item, contents are pure numbers with their units — no icons. You pick which
+  quantities appear; the item composes them and enforces a hard cap. Combos marked
+  <span class="tag shipped">shipped</span> already exist as presets; <span class="tag new">proposed</span>
+  adds the stacked layout.
+</p>
+
+<h2>Decided</h2>
+<div class="callout decided">
+  <b>No icons in the readout.</b> The brand glyph was cut as a selectable element — the item shows
+  numbers only (watts, percent, time). The glyph still exists solely as the attention-alert surface:
+  when the readout is off and something needs you, the glyph appears. You never pick it; it only alerts.
+</div>
+
+<h2>The elements</h2>
+<p class="rule-note">Order is fixed (watts → % → time); you choose which are on, not their position.</p>
+<div class="chips">
+  <span class="chip"><span class="box"></span>Watts <span style="color:var(--sub)">— 49W</span></span>
+  <span class="chip"><span class="box"></span>Battery % <span style="color:var(--sub)">— 67%</span></span>
+  <span class="chip"><span class="box"></span>Time remaining <span style="color:var(--sub)">— 2:32</span></span>
+  <span class="chip cut"><span class="box"></span>Brand glyph <span style="color:var(--sub)">— cut: alerts only</span></span>
+  <span class="chip cut"><span class="box"></span>Mini sparkline <span style="color:var(--sub)">— cut</span></span>
+</div>
+<p class="cap"><b>Cap: 2 elements.</b> The item stays glanceable; the panel below stays the dashboard. Time only appears on battery — on AC the time element collapses away instead of showing meaningless digits.</p>
+
+<h2>Horizontal — on the menu bar (dark)</h2>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">49W</span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Watts</b> <span class="tag shipped">shipped</span> <span>current default for you</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">49W<span class="dot">·</span>67%</span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Watts + %</b> <span class="tag shipped">shipped</span> <span>draw + headroom at a glance</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">67%<span class="dot">·</span>2:32</span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>% + Time</b> <span class="tag shipped">shipped</span> <span>unplugged-day combo; on AC collapses to 67%</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">67%</span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Battery %</b> <span class="tag shipped">shipped</span> <span>quietest live option</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="8" width="3" height="7" rx="1"/><rect x="6" y="5" width="3" height="10" rx="1"/><rect x="11" y="2" width="3" height="13" rx="1"/></svg>
+    </span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Off</b> <span class="tag shipped">shipped</span> <span>numbers hidden; this glyph appears only to alert — never a user-picked element</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">49W<span class="dot">·</span>67%<span class="dot">·</span>2:32</span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Watts + % + Time</b> <span class="tag rejected">over cap</span> <span>the dashboard creep we forbid — shown only as the rejected case</span></div>
+</div>
+
+<h2>Stacked — vertical (proposed)</h2>
+<p class="rule-note">Same cap of 2 elements; the joiner becomes a line break. ~9.5pt monospaced digits, centered; the item's height never changes, only its reading direction.</p>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item stack"><i>49W</i><i>67%</i></span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Stacked: Watts / %</b> <span class="tag new">proposed</span> <span>half the width of the horizontal version — good when the menu bar is crowded</span></div>
+</div>
+
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item stack"><i>67%</i><i>2:32</i></span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Stacked: % / Time</b> <span class="tag new">proposed</span> <span>the unplugged combo, vertical; on AC the second line collapses as usual</span></div>
+</div>
+
+<h2>Layout toggle</h2>
+<p class="rule-note">Applies to any two-element combo; single-element presets look identical in both.</p>
+<div class="variant">
+  <div class="bar dark">
+    <span class="menu-ico">✕</span><span class="spacer"></span>
+    <span class="item">49W<span class="dot">·</span>67%</span>
+    <span style="opacity:.4;margin:0 10px;font-size:12px;">⇄</span>
+    <span class="item stack"><i>49W</i><i>67%</i></span>
+    <span class="menu-ico">⌘</span>
+  </div>
+  <div class="caption"><b>Layout: horizontal ⇄ stacked</b> <span class="tag new">proposed</span> <span>one setting, same elements, your preferred reading direction</span></div>
+</div>
+
+<h2>Rules</h2>
+<table>
+  <tr><th>Rule</th><th>Value</th><th>Why</th></tr>
+  <tr><td>Elements</td><td>watts, %, time — numbers only</td><td>No icons in the readout; decided 2026-09-29</td></tr>
+  <tr><td>Element cap</td><td>2</td><td>At 3 elements the item stops being glanceable and competes with the panel</td></tr>
+  <tr><td>Order</td><td>watts → % → time</td><td>Fixed order keeps the item predictable; only presence is a choice</td></tr>
+  <tr><td>Layout</td><td>horizontal ⇄ stacked</td><td>Stacking trades legibility (9.5pt) for width; user's call per combo</td></tr>
+  <tr><td>Separator</td><td>middle dot · / line break</td><td>Matches the shipped presets</td></tr>
+  <tr><td>Time on AC</td><td>collapses</td><td>No meaningful time-remaining while charging/plugged</td></tr>
+  <tr><td>Attention alerts</td><td>glyph appears, alerts only</td><td>The glyph is never user-selected; it exists purely to interrupt</td></tr>
+</table>
+
+<div class="callout">
+  <b>Settings UI shape:</b> a checkbox row per element — Watts, Battery %, Time — with the cap refusing
+  a third check, plus a Layout popup (Horizontal / Stacked). Existing presets migrate cleanly:
+  Off → {–}, Watts → {watts}, Battery % → {%}, Watts + % → {watts,%} horizontal, % + Time → {%,time} horizontal.
+  The shipped composer already handles segment omission, so this is a settings-model change, not a rewrite.
+</div>
+
+<p class="footer">Artifact: menu-item-readout-design.html · companion to stats-unified-redesign.html · updated 2026-09-29 (icons cut)</p>
+
+</main>
+</body>
+</html>
