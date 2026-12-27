@@ -357,20 +357,23 @@ enum UnifiedInfoFormatters {
     }
     
     /// Compact rate for the collapsed Network row: per-magnitude suffix
-    /// ("18M", "5M", "0.4K") — the ↓/↑ arrows already imply per-second.
+    /// ("18M", "5.5M", "0.4K") — the ↓/↑ arrows already imply per-second.
     /// Scaled like the Disk value (one decimal below 10, integer above).
+    /// The limits apply to the rounded number: 9.95 reads "10" and 999.5
+    /// reads "1.0" of the next unit, so a rate stays within 4 characters,
+    /// which is what the row's value slot is sized for.
     static func compactRate(_ bytesPerSecond: Int64) -> String {
         func format(_ value: Double) -> String {
-            if value > 0 && value < 10 {
+            if value > 0 && value < 9.95 {
                 return String(format: "%.1f", value)
             }
             return String(format: "%.0f", value)
         }
         let value = Double(bytesPerSecond)
         switch value {
-        case ..<1_000_000:
+        case ..<999_500:
             return "\(format(value / 1_000))K"
-        case ..<1_000_000_000:
+        case ..<999_500_000:
             return "\(format(value / 1_000_000))M"
         default:
             return "\(format(value / 1_000_000_000))G"
@@ -557,6 +560,12 @@ final class UnifiedHeroCard: UnifiedCardView {
             .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
             .foregroundColor: NSColor.secondaryLabelColor
         ]))
+        // An attributed value replaces the field's own alignment and
+        // truncation, so the string has to carry both.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .right
+        paragraph.lineBreakMode = .byTruncatingTail
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         self.valueField.attributedStringValue = text
     }
     
@@ -787,8 +796,10 @@ final class UnifiedGrammarRow: NSView {
         // Fixed-width value slot: the text is right-aligned inside it, so
         // changing values ("6.1K↓ 17K↑" ↔ "2.0K↓ 1.0K↑") resize nothing —
         // with a text-sized frame every tick moved the field and the
-        // sparkline with it, which read as constant flicker.
-        let valueWidth: CGFloat = 84
+        // sparkline with it, which read as constant flicker. Sized for the
+        // widest Network pair ("999M↓ 999M↑" needs 95.5pt) and shared by
+        // every row, so the sparklines end at the same x.
+        let valueWidth: CGFloat = 96
         let valueX = glyphX - (self.expandable ? 4 : 8) - valueWidth
         self.valueField.frame = NSRect(x: valueX, y: 15, width: valueWidth, height: 16)
         let sparkX: CGFloat = 100

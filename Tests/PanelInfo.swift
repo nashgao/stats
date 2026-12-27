@@ -76,6 +76,27 @@ final class PanelInfoTests: XCTestCase {
         XCTAssertEqual(UnifiedInfoFormatters.compactRate(5_500_000), "5.5M")
         XCTAssertEqual(UnifiedInfoFormatters.compactRate(2_500_000_000), "2.5G")
         XCTAssertEqual(UnifiedInfoFormatters.compactRate(18_000_000_000), "18G")
+        // unit and decimals follow the rounded number: one decimal below
+        // 9.95, the next unit from 999.5
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(9_940), "9.9K")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(9_950), "10K")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(99_400), "99K")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(999_499), "999K")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(999_500), "1.0M")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(9_950_000), "10M")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(999_499_999), "999M")
+        XCTAssertEqual(UnifiedInfoFormatters.compactRate(999_500_000), "1.0G")
+        // the row's slot fits 4 characters. The sweep steps by 0.04% (at
+        // least 1 B/s), so it cannot jump over a rounding window: the
+        // narrowest, 999.5 to 1000, is 0.05% wide
+        var tooWide: [String] = []
+        var rate: Int64 = 0
+        while rate <= 999_000_000_000 {
+            let text = UnifiedInfoFormatters.compactRate(rate)
+            if text.count > 4 { tooWide.append("\(rate) -> \(text)") }
+            rate += max(rate / 2_500, 1)
+        }
+        XCTAssertEqual(tooWide, [])
     }
     
     // MARK: - battery power and time
