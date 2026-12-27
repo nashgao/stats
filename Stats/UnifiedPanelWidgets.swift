@@ -560,6 +560,12 @@ final class UnifiedHeroCard: UnifiedCardView {
             .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
             .foregroundColor: NSColor.secondaryLabelColor
         ]))
+        // An attributed value replaces the field's own alignment and
+        // truncation, so the string has to carry both.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .right
+        paragraph.lineBreakMode = .byTruncatingTail
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
         self.valueField.attributedStringValue = text
     }
     
