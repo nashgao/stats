@@ -377,22 +377,16 @@ enum UnifiedInfoFormatters {
         }
     }
     
-    /// "36.7 W (charging)" / "-12.4 W (battery)" / "0.0 W (adapter)" —
-    /// the machine's draw with its power mode: battery-side flow when on
-    /// battery (the same value the attention drain metric uses, so display
-    /// and alerting agree), adapter draw (PDTR) when on AC since the
-    /// battery flow alone reads ~0 there. Falls back to the battery flow
-    /// if the adapter sensor is unavailable.
-    static func batteryPowerText(batteryPower: Double, adapterPower: Double, onBattery: Bool, isCharging: Bool) -> String {
-        let draw = onBattery ? abs(batteryPower) : (adapterPower > 0 ? adapterPower : abs(batteryPower))
-        let magnitude = String(format: "%.1f", draw)
-        if onBattery {
-            return "-\(magnitude) W (battery)"
+    /// "-12.4 W (battery)" / "84.4 W (charging)" / "23.0 W (adapter)" —
+    /// the draw and what supplies it, as MenuPowerReadout.supply() picks
+    /// them. The minus marks a draining battery, plugged in or not.
+    static func batteryPowerText(watts: Double, supply: MenuPowerReadout.Supply) -> String {
+        let magnitude = String(format: "%.1f", watts)
+        switch supply {
+        case .battery: return "-\(magnitude) W (battery)"
+        case .charging: return "\(magnitude) W (charging)"
+        case .adapter: return "\(magnitude) W (adapter)"
         }
-        if isCharging {
-            return "\(magnitude) W (charging)"
-        }
-        return "\(magnitude) W (adapter)"
     }
     
     /// "128W" / "9.5W" / "-57W" — compact watts for the unified menu bar

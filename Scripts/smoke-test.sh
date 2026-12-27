@@ -8,7 +8,7 @@
 #   2. expand every section (one-pass render)
 #   3. real helper XPC round trip (fan mode/rpm) + attention alerts
 #   4. layout stability + open-latency budget + sensor liveness under load
-#   5. live menu watts in both power-source branches
+#   5. live menu watts in both power-source branches + panel battery power
 #   6. menu readout layout transitions + actual status-button captures
 # Ends with crash-report checks per phase and the helper contract check.
 #
@@ -268,7 +268,8 @@ quit_phase "phase 4 (layout+latency)"
 # it is not acceptable (the whole stuck-readout class passed quietly
 # until a user watched it). Format + cadence cannot tell a pinned number
 # from a live one, so each pass steps 4 yes jobs and requires the
-# composed readout to actually move.
+# composed readout to actually move. The natural pass also opens the
+# panel on the Battery section: its Power line rides the same load step.
 echo "-- phase 5: menu watts --"
 cd "$(dirname "$BIN")"
 
@@ -302,12 +303,41 @@ watts_liveness_pass() {
   assert_spread "menu watts ($label)" 4.0 "$WATTS_SPREAD"
 }
 
+# battery_row_pass — the panel's Battery > Power line over the load step
+# watts_liveness_pass just ran. The series is unsigned, so a supply flip
+# alone cannot pass for movement. While charging only the format counts:
+# PDTR sits at the adapter's delivery limit then and cannot move.
+battery_row_pass() {
+  local samples bad spread
+  samples=$(grep -c "\[QA\] battery row:" "$QA_LOG" 2>/dev/null || true)
+  if [ "${samples:-0}" -lt 2 ]; then
+    fail "battery row: only ${samples:-0} samples"
+    return
+  fi
+  bad=$(grep "\[QA\] battery row:" "$QA_LOG" | grep -vE "\[QA\] battery row: -?[0-9]+\.[0-9] W \((battery|charging|adapter)\)$" | head -1)
+  if [ -n "$bad" ]; then
+    fail "battery row malformed sample: $bad"
+    return
+  fi
+  pass "battery row samples (${samples}, format ok)"
+  if grep -q "\[QA\] battery row: .*(charging)$" "$QA_LOG"; then
+    echo "SKIP: battery row liveness (charging, PDTR is pinned at the delivery limit)"
+    return
+  fi
+  spread=$(series_spread "\[QA\] battery row:" "s/.*\[QA\] battery row: -?([0-9.]+) W .*/\1/")
+  assert_spread "battery row" 4.0 "$spread"
+}
+
 for pid in $(pgrep -x Stats); do kill "$pid" 2>/dev/null; done
 sleep 1
 rm -f "$QA_LOG" "$CAPTURE"
-env STATS_QA_MENU_WATTS=1 STATS_QA_DIAGNOSTICS=1 ./Stats >"$QA_LOG" 2>&1 &
+env STATS_QA_MENU_WATTS=1 STATS_QA_DIAGNOSTICS=1 STATS_POPUP_MODULE=All STATS_POPUP_EXPAND=Battery ./Stats >"$QA_LOG" 2>&1 &
 QA_PID=$!
+# the panel opens after the first menu ticks: hold the load step until
+# the row has an idle sample too
+wait_for_log "\[QA\] battery row:" 25 || true
 watts_liveness_pass "natural state"
+battery_row_pass
 quit_phase "phase 5a (menu watts, natural state)"
 
 rm -f "$QA_LOG"

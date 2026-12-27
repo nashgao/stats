@@ -319,6 +319,7 @@ final class UnifiedPanelContent: NSView {
             y += row.totalHeight
         }
         self.updateThermalRow()
+        self.updateBatteryPower()
         self.layoutBatteryDetail()
         self.diskDetail.layoutRows(width: max(self.diskRow.expandContainer.bounds.width, 100))
         self.netDetail.layoutRows(width: max(self.netRow.expandContainer.bounds.width, 100))

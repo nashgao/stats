@@ -67,41 +67,72 @@ struct LiveMenuPowerProbe: MenuPowerProbing {
     }
 }
 
-/// Source table (all verified live by step-response against a CPU load,
-/// 2026-09-25):
+/// Source table for the menu bar number (`watts()`) and the panel's
+/// Battery > Power line (`supply()`), all verified live by step-response
+/// against a CPU load, 2026-09-25:
 /// - on battery: PPBR drain rate;
 /// - on AC, not charging: PDTR, which is the total system draw;
-/// - on AC, charging: si10 SoC power — the adapter sits at its delivery
-///   limit then and the charge current absorbs every load change, so
-///   PDTR pins at a constant (the "stuck at 84 W" reports);
+/// - on AC, charging: the adapter sits at its delivery limit and the
+///   charge current absorbs every load change, so PDTR pins at a
+///   constant (the "stuck at 84 W" reports). The menu bar shows si10 SoC
+///   power instead; the panel line shows PDTR, what the adapter delivers;
 /// - on AC, PDTR below si10: the adapter is not carrying the load (the
 ///   whole system never draws less than its SoC), so the battery covers
 ///   the rest: PDTR + |PPBR|. macOS does this while plugged in when
 ///   Optimized Battery Charging drains to its limit, and IOPS still
 ///   reports "AC Power, not charging" (the "0.1 W" report, 2026-12-14).
-/// Otherwise PPBR reads ~0.6-4 (garbage) on AC, which is why it is not
-/// used there; nil only when no SMC power keys respond. Returned as a
-/// magnitude: the menu bar shows no sign.
+/// Otherwise PPBR reads ~0.6-4 (garbage) on AC, which is why it is only
+/// the fallback for a missing PDTR there; nil when PPBR is the source
+/// and does not respond. Watts are a magnitude: the menu bar shows no
+/// sign, the panel line takes it from the supply.
+///
+/// On AC the supply is the battery only when |PPBR| also exceeds PDTR.
+/// PDTR below si10 alone proves no drain, because the keys are not
+/// sampled at the same instant: a load step on adapter power read PDTR
+/// 37.58, PPBR 0.60, si10 44.48 for one second. The watts barely move
+/// there, the label would flip. Without a PDTR reading the battery has to
+/// exceed si10 alone: SMC.getValue returns nil for an all-zero value, so
+/// an adapter delivering exactly 0 W looks the same as a missing key.
 struct MenuPowerReadout {
+    enum Supply {
+        case battery
+        case charging
+        case adapter
+    }
+
     let probe: MenuPowerProbing
 
     func watts() -> Double? {
-        let batteryPower = self.probe.smc("PPBR")
+        self.reading().map { $0.soc ?? $0.watts }
+    }
+
+    func supply() -> (watts: Double, supply: Supply)? {
+        self.reading().map { ($0.watts, $0.supply) }
+    }
+
+    /// The table above, shared by both consumers. `soc` is set only while
+    /// charging, where the menu bar shows it instead of `watts`.
+    private func reading() -> (watts: Double, supply: Supply, soc: Double?)? {
+        let batteryPower = self.probe.smc("PPBR").map(abs)
         let adapterPower = self.probe.smc("PDTR")
         if self.probe.onBattery() {
-            return batteryPower.map(abs)
+            return batteryPower.map { ($0, .battery, nil) }
         }
-        if let adapterPower, adapterPower > 0 {
-            let soc = self.probe.smc("si10")
-            if self.probe.chargingOnAC(), let soc, soc > 0 {
-                return soc
+        let charging = self.probe.chargingOnAC()
+        let soc = self.probe.smc("si10").flatMap { $0 > 0 ? $0 : nil }
+        if let adapterPower {
+            if !charging, let soc, adapterPower < soc, let batteryPower {
+                return (max(adapterPower, 0) + batteryPower, batteryPower > adapterPower ? .battery : .adapter, nil)
             }
-            if let soc, adapterPower < soc, let batteryPower {
-                return adapterPower + abs(batteryPower)
+            if adapterPower > 0 {
+                return (adapterPower, charging ? .charging : .adapter, charging ? soc : nil)
             }
-            return adapterPower
         }
-        return batteryPower.map(abs)
+        guard let batteryPower else { return nil }
+        if charging {
+            return (batteryPower, .charging, nil)
+        }
+        return (batteryPower, batteryPower > (soc ?? .infinity) ? .battery : .adapter, nil)
     }
 }
 

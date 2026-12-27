@@ -4,8 +4,8 @@
 //
 //  Sample routing for the unified panel content, split out of
 //  UnifiedPanelContent.swift: the .unifiedPanelSample observer, the
-//  per-module sample switch, and the hero detail field updaters.
-//  Extracted verbatim — no logic changes.
+//  per-module sample switch, the hero detail field updaters, and the
+//  live Battery > Power line.
 //
 
 import Cocoa
@@ -165,12 +165,14 @@ extension UnifiedPanelContent {
                 "\(battery.fullChargeCapacity.formatted(.number.grouping(.automatic))) mAh · " +
                 "\(UnifiedInfoFormatters.batteryPercent(battery.fullChargeCapacity, of: battery.designedCapacity))% of design"
             self.batteryConditionField?.stringValue = localizedString(UnifiedInfoFormatters.batteryCondition(battery.health))
-            self.batteryPowerField?.stringValue = UnifiedInfoFormatters.batteryPowerText(
-                batteryPower: battery.batteryPower,
-                adapterPower: battery.adapterPower,
-                onBattery: battery.isBatteryPowered,
-                isCharging: battery.isCharging
-            )
+            if Self.captureFixture {
+                self.batteryPowerField?.stringValue = UnifiedInfoFormatters.batteryPowerText(
+                    watts: battery.isBatteryPowered ? abs(battery.batteryPower) : battery.adapterPower,
+                    supply: battery.isBatteryPowered ? .battery : (battery.isCharging ? .charging : .adapter)
+                )
+            } else {
+                self.updateBatteryPower()
+            }
             self.batteryTimeField?.stringValue = UnifiedInfoFormatters.batteryTimeText(
                 onBattery: battery.isBatteryPowered,
                 isCharging: battery.isCharging,
@@ -180,6 +182,26 @@ extension UnifiedPanelContent {
             )
         default:
             break
+        }
+    }
+    
+    private static let captureFixture = ProcessInfo.processInfo.environment["STATS_CAPTURE_FIXTURE"] == "1"
+    private static let qaMenuWatts = ProcessInfo.processInfo.environment["STATS_QA_MENU_WATTS"] == "1"
+    
+    /// Battery detail "Power" line, read from the hardware on every panel
+    /// tick instead of from the battery sample: the reader publishes only
+    /// on IOPS changes, which can be minutes apart on steady AC, and macOS
+    /// starts and stops draining the battery in between. Synthetic
+    /// captures never mix in live readings; handle() draws their sample.
+    func updateBatteryPower() {
+        guard self.batteryRow.expanded, !Self.captureFixture else { return }
+        let text = MenuPowerReadout(probe: LiveMenuPowerProbe()).supply()
+            .map { UnifiedInfoFormatters.batteryPowerText(watts: $0.watts, supply: $0.supply) } ?? "–"
+        if Self.qaMenuWatts {
+            NSLog("[QA] battery row: %@", text)
+        }
+        if self.batteryPowerField?.stringValue != text {
+            self.batteryPowerField?.stringValue = text
         }
     }
     
