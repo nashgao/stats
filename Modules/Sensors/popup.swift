@@ -695,7 +695,7 @@ public class FanView: NSStackView {
         let container = NSStackView(frame: NSRect(x: 0, y: 4, width: view.frame.width, height: view.frame.height - 8))
         container.autoresizingMask = [.width]
         container.wantsLayer = true
-        container.layer?.cornerRadius = Constants.Popup.radius
+        container.layer?.cornerRadius = container.frame.height / 2
         container.orientation = .horizontal
         container.alignment = .centerY
         container.distribution = .fillProportionally
@@ -801,7 +801,7 @@ public class FanView: NSStackView {
         levels.distribution = .fill
         levels.spacing = Constants.Design.space1
         
-        let minBtn: NSButtonWithPadding = NSButtonWithPadding()
+        let minBtn: NSButtonWithPadding = CapsuleButton()
         minBtn.horizontalPadding = 4
         minBtn.title = "\(Int(self.fan.minSpeed))"
         minBtn.toolTip = localizedString("Min")
@@ -812,7 +812,6 @@ public class FanView: NSStackView {
         minBtn.action = #selector(self.setMin)
         minBtn.setContentHuggingPriority(.required, for: .horizontal)
         minBtn.wantsLayer = true
-        minBtn.layer?.cornerRadius = Constants.Popup.radius
         minBtn.layer?.borderWidth = 1
         minBtn.layer?.borderColor = NSColor.separatorColor.cgColor
         
@@ -830,7 +829,7 @@ public class FanView: NSStackView {
             valueField.stringValue = "\(Int(speed))"
         }
         
-        let maxBtn: NSButtonWithPadding = NSButtonWithPadding()
+        let maxBtn: NSButtonWithPadding = CapsuleButton()
         maxBtn.horizontalPadding = 4
         maxBtn.title = "\(Int(self.fan.maxSpeed))"
         maxBtn.toolTip = localizedString("Max")
@@ -840,10 +839,20 @@ public class FanView: NSStackView {
         maxBtn.state = .off
         maxBtn.wantsLayer = true
         maxBtn.action = #selector(self.setMax)
-        maxBtn.layer?.cornerRadius = Constants.Popup.radius
         maxBtn.layer?.borderWidth = 1
         maxBtn.layer?.borderColor = NSColor.separatorColor.cgColor
         maxBtn.setContentHuggingPriority(.required, for: .horizontal)
+        
+        // Explicit colours, because AppKit dims the default title of a
+        // borderless button. A toggle shows its alternate title while on.
+        for button in [minBtn, maxBtn] {
+            let title = NSMutableAttributedString(attributedString: button.attributedTitle)
+            let range = NSRange(location: 0, length: title.length)
+            title.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
+            button.attributedTitle = title
+            title.addAttribute(.foregroundColor, value: Constants.Design.accentPrimary, range: range)
+            button.attributedAlternateTitle = title
+        }
 
         let leadingSpace = NSView()
         let trailingSpace = NSView()

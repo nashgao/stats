@@ -205,41 +205,34 @@ internal class Settings: NSStackView, Settings_v {
     }
 }
 
+/// CALayer draws pointed ends once a radius exceeds half the height, so the
+/// radius follows the height Auto Layout gives the button.
+internal class CapsuleButton: NSButtonWithPadding {
+    override func layout() {
+        super.layout()
+        self.layer?.cornerRadius = self.bounds.height / 2
+    }
+}
+
 internal class ModeSwitch: NSStackView {
     public var autoCallback: (() -> Void)?
     public var manualCallback: (() -> Void)?
 
     private var autoBtn: NSButton = {
-        let button: NSButton = NSButton(title: localizedString("Automatic"), target: nil, action: #selector(autoMode))
+        let button: NSButton = CapsuleButton(title: localizedString("Automatic"), target: nil, action: #selector(autoMode))
         button.setButtonType(.toggle)
         button.isBordered = false
         button.wantsLayer = true
-        button.layer?.cornerRadius = Constants.Popup.radius
-        button.layer?.backgroundColor = NSColor.clear.cgColor
-        button.attributedTitle = NSAttributedString(string: localizedString("Automatic"), attributes: [
-            .foregroundColor: NSColor.secondaryLabelColor,
-            .font: NSFont.systemFont(ofSize: 11, weight: .semibold)
-        ])
         return button
     }()
 
     private var manualBtn: NSButton = {
-        let button: NSButton = NSButton(title: localizedString("Manual"), target: nil, action: #selector(manualMode))
+        let button: NSButton = CapsuleButton(title: localizedString("Manual"), target: nil, action: #selector(manualMode))
         button.setButtonType(.toggle)
         button.isBordered = false
         button.wantsLayer = true
-        button.layer?.cornerRadius = Constants.Popup.radius
-        button.layer?.backgroundColor = NSColor.clear.cgColor
-        button.attributedTitle = NSAttributedString(string: localizedString("Manual"), attributes: [
-            .foregroundColor: NSColor.secondaryLabelColor,
-            .font: NSFont.systemFont(ofSize: 11, weight: .semibold)
-        ])
         return button
     }()
-
-    private var selectedColor: CGColor {
-        (isDarkMode ? Constants.Design.surfaceGroup : .textBackgroundColor).cgColor
-    }
 
     init(_ mode: FanMode) {
         super.init(frame: .zero)
@@ -248,17 +241,16 @@ internal class ModeSwitch: NSStackView {
         self.alignment = .centerY
         self.distribution = .fillEqually
         self.wantsLayer = true
-        self.layer?.cornerRadius = Constants.Popup.radius
         self.spacing = 0
         self.edgeInsets = .init(top: 2, left: 2, bottom: 2, right: 2)
 
         self.autoBtn.target = self
         self.autoBtn.state = mode.isAutomatic ? .on : .off
-        self.autoBtn.layer?.backgroundColor = mode.isAutomatic ? self.selectedColor : NSColor.clear.cgColor
 
         self.manualBtn.target = self
         self.manualBtn.state = mode == .forced ? .on : .off
-        self.manualBtn.layer?.backgroundColor = mode == .forced ? self.selectedColor : NSColor.clear.cgColor
+
+        self.paintSelection()
 
         self.addArrangedSubview(self.autoBtn)
         self.addArrangedSubview(self.manualBtn)
@@ -273,26 +265,49 @@ internal class ModeSwitch: NSStackView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func layout() {
+        super.layout()
+        self.layer?.cornerRadius = self.bounds.height / 2
+    }
+
     override func updateLayer() {
         self.layer?.backgroundColor = Constants.Design.surfaceSecondary.cgColor
-        self.autoBtn.layer?.backgroundColor = self.autoBtn.state == .on ? self.selectedColor : NSColor.clear.cgColor
-        self.manualBtn.layer?.backgroundColor = self.manualBtn.state == .on ? self.selectedColor : NSColor.clear.cgColor
+        self.paintSelection()
+    }
+
+    private func paintSelection() {
+        self.effectiveAppearance.performAsCurrentDrawingAppearance {
+            for button in [self.autoBtn, self.manualBtn] {
+                let selected = button.state == .on
+                button.layer?.backgroundColor = (selected ? Constants.Design.accentPrimary : .clear).cgColor
+
+                let title = NSAttributedString(string: button.title, attributes: [
+                    .foregroundColor: selected ? NSColor.alternateSelectedControlTextColor : NSColor.secondaryLabelColor,
+                    .font: NSFont.systemFont(ofSize: 11, weight: .semibold)
+                ])
+                // updateLayer() runs this on every repaint, so only a real
+                // change may reach the title and invalidate the button.
+                guard button.attributedTitle != title else { continue }
+                // On a normal background AppKit replaces the light title:
+                // gray in an inactive window, the accent in an active one.
+                button.cell?.backgroundStyle = selected ? .emphasized : .normal
+                button.attributedTitle = title
+            }
+        }
     }
 
     public func change(auto: Bool = false, manual: Bool = false) {
         self.autoBtn.state = auto ? .on : .off
         self.manualBtn.state = manual ? .on : .off
 
-        self.autoBtn.layer?.backgroundColor = auto ? self.selectedColor : NSColor.clear.cgColor
-        self.manualBtn.layer?.backgroundColor = manual ? self.selectedColor : NSColor.clear.cgColor
+        self.paintSelection()
     }
 
     @objc private func autoMode() {
         self.autoBtn.state = .on
         self.manualBtn.state = .off
 
-        self.autoBtn.layer?.backgroundColor = self.selectedColor
-        self.manualBtn.layer?.backgroundColor = NSColor.clear.cgColor
+        self.paintSelection()
 
         self.autoCallback?()
     }
@@ -301,8 +316,7 @@ internal class ModeSwitch: NSStackView {
         self.autoBtn.state = .off
         self.manualBtn.state = .on
 
-        self.autoBtn.layer?.backgroundColor = NSColor.clear.cgColor
-        self.manualBtn.layer?.backgroundColor = self.selectedColor
+        self.paintSelection()
 
         self.manualCallback?()
     }

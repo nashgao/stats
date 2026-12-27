@@ -123,7 +123,9 @@ Rules:
   format checks. Every live readout needs a step-response assertion:
   known load step (4–6 × `yes`, exact PIDs), require the composed
   value to move ≥ 4 W within ~10 s. Smoke phase 5 does this for menu
-  watts; extend the pattern to any new live metric.
+  watts and the panel's Battery > Power line (format only while that
+  says "(charging)": PDTR is pinned then); extend the pattern to any
+  new live metric.
 - Characterize a candidate source before trusting it:
   `swift Scripts/audit-power-keys.swift scan` enumerates every SMC key
   twice (8 s apart) and diffs — keys that changed are live feeds;
@@ -142,7 +144,14 @@ Rules:
   adapter isn't carrying the load (the system never draws less than its
   SoC), so menu watts = PDTR + |PPBR|. Confirm the state with
   PowerUIAgent's `DischargingToOptimzedLimit` in the unified log. The
-  panel's Battery row power text still shows PDTR in this state.
+  panel's Battery > Power line shows the same reading as the menu bar,
+  except while charging (PDTR there, not si10). It is read live on the
+  panel's 1 s tick, because the battery reader publishes only on IOPS
+  changes, which can be minutes apart on steady AC. On AC it says
+  "(battery)" only when |PPBR| exceeds PDTR: the keys are not sampled at
+  the same instant, so PDTR < si10 alone is no proof of a drain (a load
+  step on adapter power read PDTR 37.58, PPBR 0.60, si10 44.48 for one
+  second).
 - Legacy per-module popups are quarantined (IMP-3): with unified
   routing on, every widget click — Option included — opens the unified
   panel; the classic popups remain in-tree but unmaintained and outside
@@ -165,7 +174,7 @@ Rules:
 | `STATS_QA_DISMISS=1` | synthesize click events inside/outside the icon frame to exercise the outside-click dismissal guards (`[QA] dismiss:`) |
 | `STATS_QA_LAYOUT=1` | log the panel content height once per second (`[QA] layout tick:`) for the layout-stability smoke assertion |
 | `STATS_QA_EXPAND=<module\|All>` | expand a section (or all of CPU/GPU/RAM/Sensors/Battery in sequence) and sample panel heights across +1.2s (`[QA] expand:`/`expand-seq:`) — two-phase expand detector |
-| `STATS_QA_MENU_WATTS=1` | force the unified menu bar watts readout on and log the composed title every tick (`[QA] menu watts:`, raw keys in `[QA] watts raw:`) — smoke test asserts format + 1s cadence + step-response liveness under a `yes` load, in both the natural power state and the forced charging branch. Battery level/time live in the panel's Battery row, not the menu bar |
+| `STATS_QA_MENU_WATTS=1` | force the unified menu bar watts readout on and log the composed title every tick (`[QA] menu watts:`, raw keys in `[QA] watts raw:`), plus the panel's Battery > Power line while that section is expanded (`[QA] battery row:`) — smoke test asserts format + 1s cadence + step-response liveness under a `yes` load, in both the natural power state and the forced charging branch (the panel line in the natural state only). Battery level/time live in the panel's Battery row, not the menu bar |
 | `STATS_QA_WATTS_CHARGING=1` | with `STATS_QA_MENU_WATTS=1`, force `chargingOnAC()` true so the si10 charging-branch source is exercised without a real charge session |
 | `STATS_QA_DIAGNOSTICS=1` | log the `PowerDiagnostics` snapshot at launch (`[QA] diagnostics:`) — the same bundle Settings → "Copy diagnostics" puts on the pasteboard; smoke asserts its fields |
 | `STATS_QA_SENSOR_TICK=1` | log reader/repeater lifecycle and every Sensors_List sample delivered to the panel (`[QA] reader …`, `[QA] repeater(…)`, `[QA] sensor sample:`) — used to catch reader idling (frozen sensors card) |

@@ -24,6 +24,13 @@ struct Attention: Equatable {
     let module: String
     let level: Level
     let label: String
+    /// Tooltip of the row's status glyph; nil for the kinds without one.
+    /// Thresholds only, never live values or sensor and fan names: setStatus
+    /// runs every second and AppKit restarts the hover delay whenever a
+    /// tooltip's text changes, so a tip carrying live RPM would never appear.
+    /// `var`, because the memberwise initializer leaves out a `let` that has
+    /// a default.
+    var reason: String? = nil
 }
 
 final class AttentionEvaluator {
@@ -153,7 +160,7 @@ final class AttentionEvaluator {
                     if let value, value < Self.exitThreshold(for: candidate.kind, level: held.level) {
                         if candidate.level == .attention {
                             // de-escalate: hold at attention, refresh label
-                            let relaxed = Attention(kind: candidate.kind, module: candidate.module, level: .attention, label: candidate.label)
+                            let relaxed = Attention(kind: candidate.kind, module: candidate.module, level: .attention, label: candidate.label, reason: candidate.reason)
                             levels[metric] = relaxed
                             emitted.append(relaxed)
                         } else {
@@ -212,22 +219,28 @@ final class AttentionEvaluator {
             let percentage = fan.value * 100
             let manual = (fan.secondaryValue ?? 0) > 0
             if manual || percentage >= Threshold.fanPercentage {
+                let critical = percentage >= Threshold.fanCriticalPercentage
+                let limit = critical ? Threshold.fanCriticalPercentage : Threshold.fanPercentage
                 result.append(Attention(
                     kind: .fan,
                     module: "Sensors",
-                    level: percentage >= Threshold.fanCriticalPercentage ? .critical : .attention,
-                    label: "\(fan.detail) \(fan.displayValue)\(manual ? " (manual)" : "")"
+                    level: critical ? .critical : .attention,
+                    label: "\(fan.detail) \(fan.displayValue)\(manual ? " (manual)" : "")",
+                    reason: manual ? "Manual fan control is on" : "Fan speed reached \(Int(limit))%"
                 ))
             }
         }
         
         if let temperature = samples[.temperature],
            temperature.value >= Threshold.temperatureAttentionCelsius {
+            let critical = temperature.value >= Threshold.temperatureCriticalCelsius
+            let limit = critical ? Threshold.temperatureCriticalCelsius : Threshold.temperatureAttentionCelsius
             result.append(Attention(
                 kind: .temperature,
                 module: "Sensors",
-                level: temperature.value >= Threshold.temperatureCriticalCelsius ? .critical : .attention,
-                label: "\(temperature.displayValue) \(temperature.detail)"
+                level: critical ? .critical : .attention,
+                label: "\(temperature.displayValue) \(temperature.detail)",
+                reason: "Hottest sensor reached \(Int(limit))°C"
             ))
         }
         
@@ -256,7 +269,8 @@ final class AttentionEvaluator {
                 kind: .battery,
                 module: "Battery",
                 level: .attention,
-                label: String(format: "Battery %.0fW", abs(battery.power ?? 0))
+                label: String(format: "Battery %.0fW", abs(battery.power ?? 0)),
+                reason: "Battery drain reached \(Int(Threshold.batteryDrainWatts)) W"
             ))
         }
         

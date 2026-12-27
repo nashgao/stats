@@ -81,15 +81,13 @@ final class PanelInfoTests: XCTestCase {
     // MARK: - battery power and time
     
     func testBatteryPowerText() {
-        // on battery: battery-side flow, signed by the mode
-        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(batteryPower: -12.4, adapterPower: 0, onBattery: true, isCharging: false), "-12.4 W (battery)")
-        // unsigned reader values get their sign from the mode
-        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(batteryPower: 12.4, adapterPower: 0, onBattery: true, isCharging: false), "-12.4 W (battery)")
-        // on AC: adapter draw, not the ~0 battery flow
-        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(batteryPower: 0.5, adapterPower: 41.2, onBattery: false, isCharging: true), "41.2 W (charging)")
-        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(batteryPower: 0.04, adapterPower: 23.0, onBattery: false, isCharging: false), "23.0 W (adapter)")
-        // adapter sensor unavailable: fall back to the battery flow
-        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(batteryPower: 0.04, adapterPower: 0, onBattery: false, isCharging: false), "0.0 W (adapter)")
+        // the watts are a magnitude, the minus comes from the supply
+        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(watts: 12.4, supply: .battery), "-12.4 W (battery)")
+        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(watts: 41.2, supply: .charging), "41.2 W (charging)")
+        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(watts: 23, supply: .adapter), "23.0 W (adapter)")
+        // rounded to one decimal, zero included
+        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(watts: 38.18, supply: .adapter), "38.2 W (adapter)")
+        XCTAssertEqual(UnifiedInfoFormatters.batteryPowerText(watts: 0.04, supply: .adapter), "0.0 W (adapter)")
     }
     
     func testMenuWatts() {
@@ -192,6 +190,54 @@ final class PanelInfoTests: XCTestCase {
         // AC, charging, si10 non-positive: PDTR fallback
         probe = FakePowerProbe(values: ["PPBR": 0.9, "PDTR": 84.4, "si10": 0], charging: true)
         XCTAssertEqual(MenuPowerReadout(probe: probe).watts(), 84.4)
+    }
+
+    /// The panel's Battery > Power line over the same matrix. `menu` is
+    /// the menu bar number, which is the same reading in every state but
+    /// charging with si10 available.
+    func testMenuPowerSupplyMatrix() {
+        func assertSupply(_ probe: FakePowerProbe, _ watts: Double, _ supply: MenuPowerReadout.Supply, menu: Double? = nil, line: UInt = #line) {
+            let readout = MenuPowerReadout(probe: probe)
+            XCTAssertEqual(readout.supply()?.watts ?? -1, watts, accuracy: 0.001, line: line)
+            XCTAssertEqual(readout.supply()?.supply, supply, line: line)
+            XCTAssertEqual(readout.watts() ?? -1, menu ?? watts, accuracy: 0.001, line: line)
+        }
+
+        // on battery: PPBR drain; without PPBR no readout, whatever PDTR says
+        assertSupply(FakePowerProbe(values: ["PPBR": -42.5, "PDTR": 84.4], battery: true), 42.5, .battery)
+        XCTAssertNil(MenuPowerReadout(probe: FakePowerProbe(values: ["PDTR": 84.4], battery: true)).supply())
+
+        // AC, charging: what the adapter delivers, with or without si10
+        assertSupply(FakePowerProbe(values: ["PPBR": 0.9, "PDTR": 84.4, "si10": 27.3], charging: true), 84.4, .charging, menu: 27.3)
+        assertSupply(FakePowerProbe(values: ["PPBR": 0.9, "PDTR": 84.4], charging: true), 84.4, .charging)
+        // AC, charging, PDTR below si10: charging rules out a drain
+        assertSupply(FakePowerProbe(values: ["PPBR": 25, "PDTR": 15, "si10": 17], charging: true), 15, .charging, menu: 17)
+        // AC, charging, PDTR missing or 0: PPBR fallback
+        assertSupply(FakePowerProbe(values: ["PPBR": 12, "si10": 27.3], charging: true), 12, .charging)
+        assertSupply(FakePowerProbe(values: ["PPBR": 12, "PDTR": 0, "si10": 27.3], charging: true), 12, .charging)
+
+        // AC, not charging, PDTR below si10 and PPBR above PDTR: the
+        // battery carries the load (recorded drain; PPBR sign ignored)
+        assertSupply(FakePowerProbe(values: ["PPBR": 25, "PDTR": 0.15, "si10": 17]), 25.15, .battery)
+        assertSupply(FakePowerProbe(values: ["PPBR": -25, "PDTR": 0.15, "si10": 17]), 25.15, .battery)
+        // PDTR reading 0 is the same drain
+        assertSupply(FakePowerProbe(values: ["PPBR": 25, "PDTR": 0, "si10": 17]), 25, .battery)
+        // PDTR below si10 for one second of a load step on adapter power
+        // (recorded): PPBR stays under PDTR, so the label holds
+        assertSupply(FakePowerProbe(values: ["PPBR": 0.6, "PDTR": 37.58, "si10": 44.48]), 38.18, .adapter)
+
+        // AC, not charging, otherwise PDTR: adapter carrying the load,
+        // si10 missing, PPBR missing
+        assertSupply(FakePowerProbe(values: ["PPBR": 1.5, "PDTR": 30.2, "si10": 17]), 30.2, .adapter)
+        assertSupply(FakePowerProbe(values: ["PPBR": 1.5, "PDTR": 30.2]), 30.2, .adapter)
+        assertSupply(FakePowerProbe(values: ["PDTR": 0.15, "si10": 17]), 0.15, .adapter)
+        // AC, not charging, no PDTR reading: PPBR fallback. An adapter at
+        // exactly 0 W reads as missing too, so the battery is the supply
+        // once it covers more than the SoC alone draws
+        assertSupply(FakePowerProbe(values: ["PPBR": 25, "si10": 17]), 25, .battery)
+        assertSupply(FakePowerProbe(values: ["PPBR": 0.6, "si10": 17]), 0.6, .adapter)
+        assertSupply(FakePowerProbe(values: ["PPBR": 1.5, "PDTR": 0]), 1.5, .adapter)
+        XCTAssertNil(MenuPowerReadout(probe: FakePowerProbe(values: [:])).supply())
     }
 
     // MARK: - menu readout composer
