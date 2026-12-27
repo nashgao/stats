@@ -110,7 +110,10 @@ extension UnifiedPanelContent {
     // MARK: - thermal pressure row
     
     @objc func thermalStateChanged(_ notification: Notification) {
-        self.updateThermalRow()
+        // Posted on a global queue; the row's views and tooltip are main-thread only.
+        DispatchQueue.main.async { [weak self] in
+            self?.updateThermalRow()
+        }
     }
     
     /// Static E/P core-id partition (usagePerCore is indexed by core id),
@@ -137,10 +140,11 @@ extension UnifiedPanelContent {
     func updateThermalRow() {
         let state = ProcessInfo.processInfo.thermalState
         let name = localizedString(UnifiedInfoFormatters.thermalStateName(state))
+        let impact = localizedString(UnifiedInfoFormatters.thermalStateDescription(state))
         if self.thermalRow.valueField.stringValue != name {
             self.thermalRow.valueField.stringValue = name
         }
-        self.thermalRow.setStatus(level: UnifiedInfoFormatters.thermalStatusLevel(state))
+        self.thermalRow.setStatus(level: UnifiedInfoFormatters.thermalStatusLevel(state), reason: impact)
         // Step series of the pressure level, normalized to the fixed
         // 0...100 chart range: nominal sits at the bottom, a state change
         // jumps the line by a third of the height. Fed per tick (this
@@ -159,7 +163,6 @@ extension UnifiedPanelContent {
         // Detail rows: state word + plain-language impact, tinted per
         // state, updated in place.
         self.thermalStateField?.stringValue = name
-        let impact = localizedString(UnifiedInfoFormatters.thermalStateDescription(state))
         self.thermalImpactField?.stringValue = impact
         self.thermalImpactField?.textColor = stroke
     }

@@ -441,6 +441,39 @@ enum UnifiedInfoFormatters {
     }
 }
 
+// MARK: - disclosure chevron
+
+/// Swaps a disclosure chevron's symbol and plays the quarter turn into it
+/// (90ms, instant when motion is gated). At rest the symbol alone carries
+/// the state and the layer transform is identity: the turn exists only as
+/// an animation, starting from the NEW symbol turned back a quarter, so
+/// expanding reads right → down clockwise (positive z in these flipped
+/// views) and collapsing is the exact reverse.
+private func turnChevron(_ chevron: NSButton, expanded: Bool) {
+    chevron.image = unifiedSymbol(expanded ? "chevron.down" : "chevron.right", scale: .small)
+    chevron.contentTintColor = .secondaryLabelColor
+    chevron.wantsLayer = true
+    guard UnifiedMotion.enabled, let layer = chevron.layer else { return }
+    // AppKit owns a backing layer's geometry and anchors it at the corner,
+    // so the pivot (the center) goes into the matrix, not onto the layer.
+    let x = layer.bounds.width * (0.5 - layer.anchorPoint.x)
+    let y = layer.bounds.height * (0.5 - layer.anchorPoint.y)
+    let quarter: CGFloat = expanded ? -.pi / 2 : .pi / 2
+    // 15° keyframes instead of one from/to pair: Core Animation interpolates
+    // a matrix's rotation and translation separately, which would swing the
+    // glyph 3pt off its center halfway through the turn.
+    let steps = 6
+    let animation = CAKeyframeAnimation(keyPath: "transform")
+    animation.values = (0...steps).map { step -> NSValue in
+        let angle = quarter * (1 - CGFloat(step) / CGFloat(steps))
+        let turned = CATransform3DRotate(CATransform3DMakeTranslation(x, y, 0), angle, 0, 0, 1)
+        return NSValue(caTransform3D: CATransform3DTranslate(turned, -x, -y, 0))
+    }
+    animation.duration = 0.09
+    animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    layer.add(animation, forKey: "turn")
+}
+
 // MARK: - hero card
 
 final class UnifiedHeroCard: UnifiedCardView {
@@ -579,20 +612,13 @@ final class UnifiedHeroCard: UnifiedCardView {
     }
     
     func setExpanded(_ state: Bool) {
+        // Every section toggle reaches all three heroes; only the ones that
+        // change state may turn.
+        if state != self.expanded {
+            turnChevron(self.chevron, expanded: state)
+        }
         self.expanded = state
         self.expandContainer.isHidden = !state
-        self.chevron.image = unifiedSymbol(state ? "chevron.down" : "chevron.right", scale: .small)
-        self.chevron.contentTintColor = .secondaryLabelColor
-        let rotation: CGFloat = state ? .pi / 2 : 0
-        self.chevron.wantsLayer = true
-        if UnifiedMotion.enabled {
-            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-            animation.toValue = rotation
-            animation.duration = 0.09
-            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            self.chevron.layer?.add(animation, forKey: "rotate")
-        }
-        self.chevron.layer?.transform = CATransform3DMakeRotation(rotation, 0, 0, 1)
         self.layoutCard()
     }
     
@@ -704,25 +730,8 @@ final class UnifiedGrammarRow: NSView {
         guard state != self.expanded else { return }
         self.expanded = state
         self.expandContainer.isHidden = !state
-        self.chevron.image = unifiedSymbol(state ? "chevron.down" : "chevron.right", scale: .small)
-        self.chevron.contentTintColor = .secondaryLabelColor
-        self.applyChevronRotation(state)
+        turnChevron(self.chevron, expanded: state)
         self.layoutRow()
-    }
-    
-    /// 0°→90° on expand (and back), 90ms layer transform — the native
-    /// disclosure convention. Instant when motion is gated.
-    private func applyChevronRotation(_ expanded: Bool) {
-        let rotation: CGFloat = expanded ? .pi / 2 : 0
-        self.chevron.wantsLayer = true
-        if UnifiedMotion.enabled {
-            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-            animation.toValue = rotation
-            animation.duration = 0.09
-            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            self.chevron.layer?.add(animation, forKey: "rotate")
-        }
-        self.chevron.layer?.transform = CATransform3DMakeRotation(rotation, 0, 0, 1)
     }
     
     override func updateLayer() {
@@ -740,7 +749,13 @@ final class UnifiedGrammarRow: NSView {
     }
     
     /// Redundant encoding for attention: tint plus glyph, never hue alone.
-    func setStatus(level: Int) {
+    /// The reason is the glyph's tooltip; it can change while the level
+    /// stays, so it is applied ahead of the level guard.
+    func setStatus(level: Int, reason: String? = nil) {
+        let tip = level == 0 ? nil : reason
+        if self.glyphField.toolTip != tip {
+            self.glyphField.toolTip = tip
+        }
         guard level != self.statusLevel else { return }
         self.statusLevel = level
         if level == 0 {
@@ -763,34 +778,21 @@ final class UnifiedGrammarRow: NSView {
         self.iconView.frame = NSRect(x: 4, y: 15, width: 16, height: 16)
         self.nameLabel.frame = NSRect(x: 26, y: 15, width: 70, height: 16)
         self.chevron.frame = NSRect(x: w - 4 - 14, y: 16, width: 14, height: 14)
+        // Status glyph placement: on expandable rows the glyph (✓/▲) has its
+        // own slot between the value and the chevron, directly after the
+        // number it qualifies. Non-expandable rows have no chevron and keep
+        // the glyph in the trailing slot.
+        let glyphX: CGFloat = self.expandable ? w - 4 - 14 - 8 - 14 : w - 4 - 14
+        self.glyphField.frame = NSRect(x: glyphX, y: 16, width: 14, height: 14)
         // Fixed-width value slot: the text is right-aligned inside it, so
         // changing values ("6.1K↓ 17K↑" ↔ "2.0K↓ 1.0K↑") resize nothing —
         // with a text-sized frame every tick moved the field and the
         // sparkline with it, which read as constant flicker.
         let valueWidth: CGFloat = 84
-        self.valueField.frame = NSRect(x: w - 4 - 14 - 8 - valueWidth, y: 15, width: valueWidth, height: 16)
-        // Status glyph placement: the chevron owns the trailing slot on
-        // expandable rows, so the glyph (✓/▲) sits just LEFT of the value
-        // in BOTH collapsed and expanded states — the two glyphs never
-        // share a slot. Non-expandable rows keep the glyph in the
-        // trailing slot.
-        // Status glyph placement: the chevron owns the trailing slot on
-        // expandable rows, so the glyph (✓/▲) sits just LEFT of the value
-        // in BOTH collapsed and expanded states — the two glyphs never
-        // share a slot. Non-expandable rows keep the glyph in the
-        // trailing slot.
+        let valueX = glyphX - (self.expandable ? 4 : 8) - valueWidth
+        self.valueField.frame = NSRect(x: valueX, y: 15, width: valueWidth, height: 16)
         let sparkX: CGFloat = 100
-        let sparkEnd: CGFloat
-        if self.expandable {
-            self.glyphField.isHidden = false
-            self.glyphField.frame = NSRect(x: self.valueField.frame.origin.x - 18, y: 16, width: 14, height: 14)
-            sparkEnd = self.glyphField.frame.origin.x - 8
-        } else {
-            self.glyphField.isHidden = false
-            self.glyphField.frame = NSRect(x: w - 4 - 14, y: 16, width: 14, height: 14)
-            sparkEnd = self.valueField.frame.origin.x - 8
-        }
-        self.spark.frame = NSRect(x: sparkX, y: 9, width: max(sparkEnd - sparkX, 40), height: 28)
+        self.spark.frame = NSRect(x: sparkX, y: 9, width: max(valueX - 8 - sparkX, 40), height: 28)
         self.expandContainer.frame = NSRect(x: 8, y: 50, width: w - 16, height: self.detailHeight)
     }
 }
@@ -918,6 +920,8 @@ final class UnifiedPopupPanel: NSPanel, NSWindowDelegate {
         // panel through explicit monitors in UnifiedPopupController
         // instead, which are immune to that transient bounce.
         self.hidesOnDeactivate = false
+        // Stats is normally inactive while this panel is up, and AppKit shows no tooltips then by default.
+        self.allowsToolTipsWhenApplicationIsInactive = true
         // opaque + behindWindow material (the classic popup recipe): a
         // non-opaque panel inherits the desktop safe area and the scroll
         // view gets a variable top content inset that hides the header

@@ -265,8 +265,8 @@ final class UnifiedPanelContent: NSView {
         self.cpuHero.setStatus(level: Self.statusLevel(of: "CPU", in: attentions))
         self.gpuHero.setStatus(level: Self.statusLevel(of: "GPU", in: attentions))
         self.ramHero.setStatus(level: Self.statusLevel(of: "RAM", in: attentions))
-        self.sensorsRow.setStatus(level: Self.statusLevel(of: "Sensors", in: attentions))
-        self.batteryRow.setStatus(level: Self.statusLevel(of: "Battery", in: attentions))
+        self.sensorsRow.setStatus(level: Self.statusLevel(of: "Sensors", in: attentions), reason: Self.statusReason(of: "Sensors", in: attentions))
+        self.batteryRow.setStatus(level: Self.statusLevel(of: "Battery", in: attentions), reason: Self.statusReason(of: "Battery", in: attentions))
         
         self.brandIcon.frame = NSRect(x: margin + 2, y: y + 3, width: 14, height: 14)
         self.brandLabel.frame = NSRect(x: margin + 20, y: y + 1, width: 120, height: 18)
@@ -389,6 +389,14 @@ final class UnifiedPanelContent: NSView {
     
     private static func statusLevel(of module: String, in attentions: [Attention]) -> Int {
         attentions.filter({ $0.module == module }).map({ $0.level.rawValue }).max() ?? 0
+    }
+    
+    /// The module's reasons, one per line; nil when there are none. Sorted,
+    /// because the evaluator lists held attentions after fresh ones: the same
+    /// reasons in another order would count as a changed tooltip.
+    private static func statusReason(of module: String, in attentions: [Attention]) -> String? {
+        let reasons = attentions.filter({ $0.module == module }).compactMap({ $0.reason }).sorted()
+        return reasons.isEmpty ? nil : reasons.joined(separator: "\n")
     }
     
     /// Harness QA (STATS_POPUP_EXPAND=<module>): expand a section at open.
