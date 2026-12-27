@@ -145,14 +145,21 @@ final class UnifiedSparklineView: NSView {
         if self.values.count > self.capacity {
             self.values.removeFirst(self.values.count - self.capacity)
         }
-        if UnifiedMotion.enabled {
+        // Samples keep arriving while the panel is closed. Scrolling then
+        // would redraw every chart at 30 fps for nobody, so the point just
+        // lands in its settled place.
+        if UnifiedMotion.enabled, self.window?.isVisible == true {
             self.scrollStart = Date()
             if self.scrollTimer == nil {
                 let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-                    guard let self, let start = self.scrollStart else { return }
-                    if Date().timeIntervalSince(start) >= 1.0 {
+                    guard let self else { return }
+                    // draw() clears scrollStart when it finishes the scroll
+                    // first; that ends the timer as well.
+                    let elapsed = self.scrollStart.map { Date().timeIntervalSince($0) } ?? 1
+                    if elapsed >= 1 || self.window?.isVisible != true {
                         self.scrollTimer?.invalidate()
                         self.scrollTimer = nil
+                        self.scrollStart = nil
                     }
                     self.needsDisplay = true
                 }
